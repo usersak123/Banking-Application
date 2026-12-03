@@ -14,12 +14,13 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import java.util.TimeZone;
 
 @SpringBootTest
 class TransactionServiceTest {
     static final PostgreSQLContainer db =
         new PostgreSQLContainer("postgres:17").withInitScript("test-roles.sql");
-    static { db.start(); }
+    static { TimeZone.setDefault(TimeZone.getTimeZone("UTC")); db.start();  }
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry r) {
