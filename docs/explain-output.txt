@@ -1,0 +1,199 @@
+﻿SET
+ANALYZE
+===== Report 1: top accounts =====
+                                                                                       QUERY PLAN                                                                                       
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=2593.46..2593.48 rows=10 width=56) (actual time=30.764..30.875 rows=10 loops=1)
+   Buffers: shared hit=1261
+   ->  Sort  (cost=2593.46..2595.97 rows=1003 width=56) (actual time=30.761..30.871 rows=10 loops=1)
+         Sort Key: (count(*)) DESC, (sum("*SELECT* 1".amount)) DESC
+         Sort Method: top-N heapsort  Memory: 26kB
+         Buffers: shared hit=1261
+         ->  Finalize HashAggregate  (cost=2559.25..2571.78 rows=1003 width=56) (actual time=30.465..30.740 rows=1003 loops=1)
+               Group Key: a.account_id
+               Batches: 1  Memory Usage: 577kB
+               Buffers: shared hit=1261
+               ->  Gather  (cost=2326.05..2539.19 rows=2006 width=56) (actual time=29.195..29.895 rows=1003 loops=1)
+                     Workers Planned: 2
+                     Workers Launched: 2
+                     Buffers: shared hit=1261
+                     ->  Partial HashAggregate  (cost=1326.05..1338.59 rows=1003 width=56) (actual time=9.580..9.731 rows=334 loops=3)
+                           Group Key: a.account_id
+                           Batches: 1  Memory Usage: 577kB
+                           Buffers: shared hit=1261
+                           Worker 0:  Batches: 1  Memory Usage: 73kB
+                           Worker 1:  Batches: 1  Memory Usage: 73kB
+                           ->  Hash Join  (cost=33.57..1226.77 rows=13237 width=22) (actual time=0.090..7.438 rows=11208 loops=3)
+                                 Hash Cond: ("*SELECT* 1".account_id = a.account_id)
+                                 Buffers: shared hit=1261
+                                 ->  Parallel Append  (cost=0.00..1158.31 rows=13237 width=14) (actual time=0.004..5.094 rows=11208 loops=3)
+                                       Buffers: shared hit=1250
+                                       ->  Subquery Scan on "*SELECT* 1"  (cost=0.00..1092.13 rows=15894 width=14) (actual time=0.010..7.328 rows=16819 loops=1)
+                                             Buffers: shared hit=625
+                                             ->  Seq Scan on bank_transaction  (cost=0.00..933.19 rows=15894 width=52) (actual time=0.009..5.851 rows=16819 loops=1)
+                                                   Filter: ((source_account_id IS NOT NULL) AND ((status)::text = 'SUCCESS'::text))
+                                                   Rows Removed by Filter: 7836
+                                                   Buffers: shared hit=625
+                                       ->  Subquery Scan on "*SELECT* 2"  (cost=0.00..1091.94 rows=15875 width=14) (actual time=0.009..5.326 rows=16806 loops=1)
+                                             Buffers: shared hit=625
+                                             ->  Seq Scan on bank_transaction bank_transaction_1  (cost=0.00..933.19 rows=15875 width=52) (actual time=0.008..3.913 rows=16806 loops=1)
+                                                   Filter: ((destination_account_id IS NOT NULL) AND ((status)::text = 'SUCCESS'::text))
+                                                   Rows Removed by Filter: 7849
+                                                   Buffers: shared hit=625
+                                 ->  Hash  (cost=21.03..21.03 rows=1003 width=16) (actual time=0.253..0.254 rows=1003 loops=1)
+                                       Buckets: 1024  Batches: 1  Memory Usage: 63kB
+                                       Buffers: shared hit=11
+                                       ->  Seq Scan on account a  (cost=0.00..21.03 rows=1003 width=16) (actual time=0.011..0.132 rows=1003 loops=1)
+                                             Buffers: shared hit=11
+ Planning:
+   Buffers: shared hit=92
+ Planning Time: 0.824 ms
+ Execution Time: 31.025 ms
+(46 rows)
+
+===== Report 3: daily amounts, last 1 day =====
+                                                            QUERY PLAN                                                            
+----------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate  (cost=2912.16..3606.69 rows=23151 width=53) (actual time=13.155..15.696 rows=3 loops=1)
+   Group Key: (((created_at AT TIME ZONE 'UTC'::text))::date), type
+   Buffers: shared hit=628
+   ->  Sort  (cost=2912.16..2970.04 rows=23151 width=19) (actual time=12.268..13.190 rows=23270 loops=1)
+         Sort Key: (((created_at AT TIME ZONE 'UTC'::text))::date) DESC, type
+         Sort Method: quicksort  Memory: 1677kB
+         Buffers: shared hit=628
+         ->  Seq Scan on bank_transaction  (cost=0.00..1233.86 rows=23151 width=19) (actual time=0.010..8.309 rows=23270 loops=1)
+               Filter: (((status)::text = 'SUCCESS'::text) AND (created_at >= (now() - '1 day'::interval)))
+               Rows Removed by Filter: 1385
+               Buffers: shared hit=625
+ Planning:
+   Buffers: shared hit=29
+ Planning Time: 0.182 ms
+ Execution Time: 15.728 ms
+(15 rows)
+
+===== Report 5: customer history WITH the indexes =====
+                                                                      QUERY PLAN                                                                      
+------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=1228.16..1229.39 rows=492 width=202) (actual time=0.638..0.650 rows=286 loops=1)
+   Sort Key: t.created_at DESC
+   Sort Method: quicksort  Memory: 45kB
+   Buffers: shared hit=343
+   ->  HashAggregate  (cost=1201.24..1206.16 rows=492 width=202) (actual time=0.546..0.577 rows=286 loops=1)
+         Group Key: t.transaction_id, t.type, t.amount, t.status, t.created_at
+         Batches: 1  Memory Usage: 105kB
+         Buffers: shared hit=343
+         ->  Append  (cost=11.06..1195.09 rows=492 width=202) (actual time=0.033..0.458 rows=287 loops=1)
+               Buffers: shared hit=343
+               ->  Nested Loop  (cost=11.06..596.32 rows=246 width=50) (actual time=0.032..0.252 rows=141 loops=1)
+                     Buffers: shared hit=170
+                     InitPlan 1
+                       ->  Seq Scan on customer  (cost=0.00..2.29 rows=1 width=8) (actual time=0.008..0.010 rows=1 loops=1)
+                             Filter: ((email)::text = 'sim050@example.com'::text)
+                             Rows Removed by Filter: 102
+                             Buffers: shared hit=1
+                     ->  Bitmap Heap Scan on account a  (cost=4.35..15.73 rows=10 width=8) (actual time=0.023..0.032 rows=10 loops=1)
+                           Recheck Cond: (customer_id = (InitPlan 1).col1)
+                           Heap Blocks: exact=7
+                           Buffers: shared hit=10
+                           ->  Bitmap Index Scan on ix_account_customer  (cost=0.00..4.35 rows=10 width=0) (actual time=0.020..0.020 rows=11 loops=1)
+                                 Index Cond: (customer_id = (InitPlan 1).col1)
+                                 Buffers: shared hit=3
+                     ->  Bitmap Heap Scan on bank_transaction t  (cost=4.42..57.66 rows=17 width=58) (actual time=0.005..0.019 rows=14 loops=10)
+                           Recheck Cond: (a.account_id = source_account_id)
+                           Heap Blocks: exact=140
+                           Buffers: shared hit=160
+                           ->  Bitmap Index Scan on ix_txn_source  (cost=0.00..4.42 rows=17 width=0) (actual time=0.003..0.003 rows=14 loops=10)
+                                 Index Cond: (source_account_id = a.account_id)
+                                 Buffers: shared hit=20
+               ->  Nested Loop  (cost=11.06..596.32 rows=246 width=50) (actual time=0.016..0.189 rows=146 loops=1)
+                     Buffers: shared hit=173
+                     InitPlan 2
+                       ->  Seq Scan on customer customer_1  (cost=0.00..2.29 rows=1 width=8) (actual time=0.003..0.006 rows=1 loops=1)
+                             Filter: ((email)::text = 'sim050@example.com'::text)
+                             Rows Removed by Filter: 102
+                             Buffers: shared hit=1
+                     ->  Bitmap Heap Scan on account a_1  (cost=4.35..15.73 rows=10 width=8) (actual time=0.009..0.012 rows=10 loops=1)
+                           Recheck Cond: (customer_id = (InitPlan 2).col1)
+                           Heap Blocks: exact=7
+                           Buffers: shared hit=10
+                           ->  Bitmap Index Scan on ix_account_customer  (cost=0.00..4.35 rows=10 width=0) (actual time=0.008..0.008 rows=11 loops=1)
+                                 Index Cond: (customer_id = (InitPlan 2).col1)
+                                 Buffers: shared hit=3
+                     ->  Bitmap Heap Scan on bank_transaction t_1  (cost=4.42..57.66 rows=17 width=58) (actual time=0.005..0.015 rows=15 loops=10)
+                           Recheck Cond: (a_1.account_id = destination_account_id)
+                           Heap Blocks: exact=143
+                           Buffers: shared hit=163
+                           ->  Bitmap Index Scan on ix_txn_dest  (cost=0.00..4.42 rows=17 width=0) (actual time=0.003..0.003 rows=15 loops=10)
+                                 Index Cond: (destination_account_id = a_1.account_id)
+                                 Buffers: shared hit=20
+ Planning:
+   Buffers: shared hit=58
+ Planning Time: 0.510 ms
+ Execution Time: 0.723 ms
+(56 rows)
+
+===== Report 5 again WITHOUT the two transaction indexes (undone afterwards) =====
+BEGIN
+DROP INDEX
+DROP INDEX
+                                                                            QUERY PLAN                                                                            
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=1963.03..1964.26 rows=492 width=202) (actual time=10.449..10.485 rows=286 loops=1)
+   Sort Key: t.created_at DESC
+   Sort Method: quicksort  Memory: 45kB
+   Buffers: shared hit=1270
+   ->  Unique  (cost=1933.65..1941.03 rows=492 width=202) (actual time=10.171..10.388 rows=286 loops=1)
+         Buffers: shared hit=1270
+         ->  Sort  (cost=1933.65..1934.88 rows=492 width=202) (actual time=10.167..10.236 rows=287 loops=1)
+               Sort Key: t.transaction_id, t.type, t.amount, t.status, t.created_at
+               Sort Method: quicksort  Memory: 45kB
+               Buffers: shared hit=1270
+               ->  Append  (cost=18.14..1911.65 rows=492 width=202) (actual time=0.097..8.202 rows=287 loops=1)
+                     Buffers: shared hit=1270
+                     ->  Hash Join  (cost=18.14..954.60 rows=246 width=50) (actual time=0.096..3.588 rows=141 loops=1)
+                           Hash Cond: (t.source_account_id = a.account_id)
+                           Buffers: shared hit=635
+                           InitPlan 1
+                             ->  Seq Scan on customer  (cost=0.00..2.29 rows=1 width=8) (actual time=0.005..0.007 rows=1 loops=1)
+                                   Filter: ((email)::text = 'sim050@example.com'::text)
+                                   Rows Removed by Filter: 102
+                                   Buffers: shared hit=1
+                           ->  Seq Scan on bank_transaction t  (cost=0.00..871.55 rows=24655 width=58) (actual time=0.004..1.285 rows=24655 loops=1)
+                                 Buffers: shared hit=625
+                           ->  Hash  (cost=15.73..15.73 rows=10 width=8) (actual time=0.027..0.030 rows=10 loops=1)
+                                 Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                 Buffers: shared hit=10
+                                 ->  Bitmap Heap Scan on account a  (cost=4.35..15.73 rows=10 width=8) (actual time=0.017..0.026 rows=10 loops=1)
+                                       Recheck Cond: (customer_id = (InitPlan 1).col1)
+                                       Heap Blocks: exact=7
+                                       Buffers: shared hit=10
+                                       ->  Bitmap Index Scan on ix_account_customer  (cost=0.00..4.35 rows=10 width=0) (actual time=0.014..0.014 rows=11 loops=1)
+                                             Index Cond: (customer_id = (InitPlan 1).col1)
+                                             Buffers: shared hit=3
+                     ->  Hash Join  (cost=18.14..954.60 rows=246 width=50) (actual time=0.073..4.586 rows=146 loops=1)
+                           Hash Cond: (t_1.destination_account_id = a_1.account_id)
+                           Buffers: shared hit=635
+                           InitPlan 2
+                             ->  Seq Scan on customer customer_1  (cost=0.00..2.29 rows=1 width=8) (actual time=0.006..0.009 rows=1 loops=1)
+                                   Filter: ((email)::text = 'sim050@example.com'::text)
+                                   Rows Removed by Filter: 102
+                                   Buffers: shared hit=1
+                           ->  Seq Scan on bank_transaction t_1  (cost=0.00..871.55 rows=24655 width=58) (actual time=0.007..1.626 rows=24655 loops=1)
+                                 Buffers: shared hit=625
+                           ->  Hash  (cost=15.73..15.73 rows=10 width=8) (actual time=0.035..0.037 rows=10 loops=1)
+                                 Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                 Buffers: shared hit=10
+                                 ->  Bitmap Heap Scan on account a_1  (cost=4.35..15.73 rows=10 width=8) (actual time=0.026..0.034 rows=10 loops=1)
+                                       Recheck Cond: (customer_id = (InitPlan 2).col1)
+                                       Heap Blocks: exact=7
+                                       Buffers: shared hit=10
+                                       ->  Bitmap Index Scan on ix_account_customer  (cost=0.00..4.35 rows=10 width=0) (actual time=0.021..0.021 rows=11 loops=1)
+                                             Index Cond: (customer_id = (InitPlan 2).col1)
+                                             Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=23
+ Planning Time: 0.279 ms
+ Execution Time: 10.612 ms
+(56 rows)
+
+ROLLBACK
