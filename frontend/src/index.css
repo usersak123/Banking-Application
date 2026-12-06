@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+/* Dark mode is switched by putting the class "dark" on <html>. */
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: #f6f7f9;
+  --foreground: #14181f;
+  --card: #ffffff;
+  --muted: #eceff3;
+  --muted-foreground: #5d6675;
+  --border: #dfe3e9;
+  --primary: #2447d6;
+  --primary-foreground: #ffffff;
+  --sidebar: #ffffff;
+  --accent: #e8edfc;
+}
+
+.dark {
+  --background: #0d1017;
+  --foreground: #e6e9ef;
+  --card: #151a24;
+  --muted: #1d2431;
+  --muted-foreground: #98a1b3;
+  --border: #272f3d;
+  --primary: #6b8cff;
+  --primary-foreground: #0d1017;
+  --sidebar: #11151e;
+  --accent: #1c2540;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-accent: var(--accent);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
